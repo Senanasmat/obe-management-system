@@ -12,14 +12,6 @@ const GRADE_SCALE = [
     { min: 0,  max: 49,  letter: 'F',  gradePoint: 0.00 }
 ];
 
-const SPECIAL_GRADES = {
-    I: 'Incomplete',
-    W: 'Withdrawal',
-    X: 'Exempted',
-    IP: 'In Progress',
-    WU: 'Short of Attendance'
-};
-
 const calculateGrade = (percentage) => {
     if (
         percentage === null ||
@@ -55,6 +47,5 @@ const calculateGrade = (percentage) => {
 
 module.exports = {
     GRADE_SCALE,
-    SPECIAL_GRADES,
     calculateGrade
 };

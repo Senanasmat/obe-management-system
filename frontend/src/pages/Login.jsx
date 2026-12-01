@@ -16,11 +16,15 @@ const Login = () => {
     const [loading, setLoading] = useState(false);
     const [showForgotModal, setShowForgotModal] = useState(false);
     const [forgotEmail, setForgotEmail] = useState('');
-    const [forgotCurrentPassword, setForgotCurrentPassword] = useState('');
-    const [forgotNewPassword, setForgotNewPassword] = useState('');
     const [forgotLoading, setForgotLoading] = useState(false);
-    const [showForgotCurrentPassword, setShowForgotCurrentPassword] = useState(false);
+    // Forgot password steps: 'email' -> 'otp' -> 'password'
+    const [forgotStep, setForgotStep] = useState('email');
+    const [forgotOtp, setForgotOtp] = useState('');
+    const [forgotNewPassword, setForgotNewPassword] = useState('');
+    const [forgotConfirmPassword, setForgotConfirmPassword] = useState('');
     const [showForgotNewPassword, setShowForgotNewPassword] = useState(false);
+    const [forgotError, setForgotError] = useState('');
+    const [forgotInfo, setForgotInfo] = useState('');
     const [logoutCooldownActive, setLogoutCooldownActive] = useState(false);
     const [cooldownRemaining, setCooldownRemaining] = useState(0);
 
@@ -50,63 +54,104 @@ const Login = () => {
         return () => clearInterval(interval);
     }, []);
 
-    const handleForgotPassword = async (e) => {
-        e.preventDefault();
+    const openForgotModal = () => {
+        setForgotEmail(email);
+        setForgotStep('email');
+        setForgotOtp('');
+        setForgotNewPassword('');
+        setForgotConfirmPassword('');
+        setShowForgotNewPassword(false);
+        setForgotError('');
+        setForgotInfo('');
+        setShowForgotModal(true);
+    };
 
-        if (!forgotEmail || !forgotCurrentPassword || !forgotNewPassword) {
-            await Swal.fire({
-                icon: 'warning',
-                title: 'Validation Error',
-                text: 'Please fill in all fields',
-                confirmButtonColor: '#667eea'
-            });
-            return;
-        }
-
-        if (forgotNewPassword.length < 8) {
-            await Swal.fire({
-                icon: 'warning',
-                title: 'Validation Error',
-                text: 'New password must be at least 8 characters',
-                confirmButtonColor: '#667eea'
-            });
+    // Step 1: send OTP to email
+    const sendOtp = async () => {
+        if (!forgotEmail.trim()) {
+            setForgotError('Please enter your email address.');
             return;
         }
 
         setForgotLoading(true);
-
+        setForgotError('');
         try {
-            const { data } = await api.post('/api/users/change-password', {
-                email: forgotEmail,
-                currentPassword: forgotCurrentPassword,
-                newPassword: forgotNewPassword
+            const { data } = await api.post('/api/users/forgot-password', {
+                email: forgotEmail.trim()
             });
-            await Swal.fire({
-                icon: 'success',
-                title: 'Success!',
-                text: data.message,
-                confirmButtonColor: '#667eea',
-                timer: 3000,
-                timerProgressBar: true,
-                didOpen: (modal) => {
-                    modal.addEventListener('mouseenter', Swal.stopTimer);
-                    modal.addEventListener('mouseleave', Swal.resumeTimer);
-                }
-            });
-            setShowForgotModal(false);
-            setForgotEmail('');
-            setForgotCurrentPassword('');
-            setForgotNewPassword('');
+            setForgotOtp('');
+            setForgotInfo(data.message);
+            setForgotStep('otp');
         } catch (err) {
-            await Swal.fire({
-                icon: 'error',
-                title: 'Error',
-                text: err.response?.data?.message || 'Could not change password. Please try again.',
-                confirmButtonColor: '#667eea'
-            });
+            setForgotError(err.response?.data?.message || 'Could not send the code. Please try again.');
         } finally {
             setForgotLoading(false);
         }
+    };
+
+    // Step 2: verify OTP
+    const verifyOtp = async () => {
+        if (!/^\d{6}$/.test(forgotOtp)) {
+            setForgotError('Enter the 6-digit code from your email.');
+            return;
+        }
+
+        setForgotLoading(true);
+        setForgotError('');
+        try {
+            await api.post('/api/users/verify-otp', {
+                email: forgotEmail.trim(),
+                otp: forgotOtp
+            });
+            setForgotInfo('');
+            setForgotStep('password');
+        } catch (err) {
+            setForgotError(err.response?.data?.message || 'Could not verify the code.');
+        } finally {
+            setForgotLoading(false);
+        }
+    };
+
+    // Step 3: set the new password
+    const saveNewPassword = async () => {
+        if (forgotNewPassword.length < 8) {
+            setForgotError('Password must be at least 8 characters.');
+            return;
+        }
+        if (forgotNewPassword !== forgotConfirmPassword) {
+            setForgotError('Passwords do not match.');
+            return;
+        }
+
+        setForgotLoading(true);
+        setForgotError('');
+        try {
+            const { data } = await api.post('/api/users/reset-password', {
+                email: forgotEmail.trim(),
+                otp: forgotOtp,
+                password: forgotNewPassword
+            });
+            setShowForgotModal(false);
+            setEmail(forgotEmail.trim());
+            setPassword('');
+            await Swal.fire({
+                icon: 'success',
+                title: 'Password Reset',
+                text: data.message,
+                confirmButtonColor: '#667eea'
+            });
+        } catch (err) {
+            setForgotError(err.response?.data?.message || 'Could not reset the password.');
+        } finally {
+            setForgotLoading(false);
+        }
+    };
+
+    const handleForgotPassword = (e) => {
+        e.preventDefault();
+        if (forgotStep === 'email') sendOtp();
+        else if (forgotStep === 'otp') verifyOtp();
+        else saveNewPassword();
     };
 
     const handleSubmit = async (e) => {
@@ -386,12 +431,7 @@ const Login = () => {
                             />
                             <button
                                 type="button"
-                                onClick={() => {
-                                    setForgotEmail(email);
-                                    setForgotCurrentPassword('');
-                                    setForgotNewPassword('');
-                                    setShowForgotModal(true);
-                                }}
+                                onClick={openForgotModal}
                                 style={{
                                     color: '#667eea',
                                     textDecoration: 'none',
@@ -448,122 +488,150 @@ const Login = () => {
             >
                 <Form onSubmit={handleForgotPassword}>
                     <Modal.Header closeButton={!forgotLoading}>
-                        <Modal.Title>Change your password</Modal.Title>
+                        <Modal.Title>
+                            {forgotStep === 'email' && 'Forgot your password?'}
+                            {forgotStep === 'otp' && 'Enter verification code'}
+                            {forgotStep === 'password' && 'Set a new password'}
+                        </Modal.Title>
                     </Modal.Header>
                     <Modal.Body>
-                        <p className="text-muted" style={{ fontSize: "0.9rem", marginBottom: "1.5rem" }}>
-                            Enter your email, current password, and new password to change your account password.
-                        </p>
-
-                        {/* Email Field */}
-                        <Form.Group controlId="forgotPasswordEmail" className="mb-3">
-                            <Form.Label className="fw-semibold">Email Address</Form.Label>
-                            <Form.Control
-                                type="email"
-                                placeholder="name@example.com"
-                                value={forgotEmail}
-                                onChange={(e) => setForgotEmail(e.target.value)}
-                                disabled={forgotLoading}
-                                style={{
-                                    borderRadius: "0.6rem",
-                                    padding: "0.75rem 1rem"
-                                }}
-                            />
-                        </Form.Group>
-
-                        {/* Current Password Field */}
-                        <Form.Group controlId="forgotCurrentPassword" className="mb-3">
-                            <Form.Label className="fw-semibold">Current Password</Form.Label>
-                            <div style={{ position: "relative" }}>
-                                <Form.Control
-                                    type={showForgotCurrentPassword ? "text" : "password"}
-                                    placeholder="Enter your current password"
-                                    value={forgotCurrentPassword}
-                                    onChange={(e) => setForgotCurrentPassword(e.target.value)}
-                                    disabled={forgotLoading}
+                        {/* Step indicator */}
+                        <div className="d-flex gap-2 mb-3">
+                            {['email', 'otp', 'password'].map((step, i) => (
+                                <div
+                                    key={step}
                                     style={{
-                                        borderRadius: "0.6rem",
-                                        padding: "0.75rem 1rem",
-                                        paddingRight: "2.5rem"
+                                        flex: 1,
+                                        height: 4,
+                                        borderRadius: 2,
+                                        background: ['email', 'otp', 'password'].indexOf(forgotStep) >= i ? '#667eea' : '#e5e7eb'
                                     }}
                                 />
-                                {forgotCurrentPassword && (
-                                    <button
-                                        type="button"
-                                        onClick={() => setShowForgotCurrentPassword(!showForgotCurrentPassword)}
-                                        style={{
-                                            position: "absolute",
-                                            right: "12px",
-                                            top: "50%",
-                                            transform: "translateY(-50%)",
-                                            background: "none",
-                                            border: "none",
-                                            cursor: "pointer",
-                                            color: "#667eea",
-                                            padding: "0",
-                                            display: "flex",
-                                            alignItems: "center",
-                                            justifyContent: "center"
-                                        }}
-                                    >
-                                        {showForgotCurrentPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                                    </button>
-                                )}
-                            </div>
-                        </Form.Group>
+                            ))}
+                        </div>
 
-                        {/* New Password Field */}
-                        <Form.Group controlId="forgotNewPassword" className="mb-3">
-                            <Form.Label className="fw-semibold">New Password</Form.Label>
-                            <div style={{ position: "relative" }}>
-                                <Form.Control
-                                    type={showForgotNewPassword ? "text" : "password"}
-                                    placeholder="Enter your new password (min. 8 characters)"
-                                    value={forgotNewPassword}
-                                    onChange={(e) => setForgotNewPassword(e.target.value)}
-                                    disabled={forgotLoading}
-                                    style={{
-                                        borderRadius: "0.6rem",
-                                        padding: "0.75rem 1rem",
-                                        paddingRight: "2.5rem"
-                                    }}
-                                />
-                                {forgotNewPassword && (
+                        {forgotError && (
+                            <div className="alert alert-danger py-2 small">{forgotError}</div>
+                        )}
+                        {forgotInfo && !forgotError && (
+                            <div className="alert alert-success py-2 small">{forgotInfo}</div>
+                        )}
+
+                        {forgotStep === 'email' && (
+                            <>
+                                <p className="text-muted" style={{ fontSize: "0.9rem" }}>
+                                    Enter your registered email. We'll send you a 6-digit code.
+                                </p>
+                                <Form.Group controlId="forgotPasswordEmail" className="mb-3">
+                                    <Form.Label className="fw-semibold">Email Address</Form.Label>
+                                    <Form.Control
+                                        type="email"
+                                        placeholder="name@example.com"
+                                        value={forgotEmail}
+                                        onChange={(e) => setForgotEmail(e.target.value)}
+                                        disabled={forgotLoading}
+                                        autoFocus
+                                        style={{ borderRadius: "0.6rem", padding: "0.75rem 1rem" }}
+                                    />
+                                </Form.Group>
+                            </>
+                        )}
+
+                        {forgotStep === 'otp' && (
+                            <>
+                                <Form.Group controlId="forgotOtp" className="mb-2">
+                                    <Form.Label className="fw-semibold">6-digit code</Form.Label>
+                                    <Form.Control
+                                        type="text"
+                                        inputMode="numeric"
+                                        maxLength={6}
+                                        placeholder="••••••"
+                                        value={forgotOtp}
+                                        onChange={(e) => setForgotOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                                        disabled={forgotLoading}
+                                        autoFocus
+                                        style={{
+                                            borderRadius: "0.6rem",
+                                            padding: "0.75rem 1rem",
+                                            fontSize: "1.4rem",
+                                            letterSpacing: "0.6rem",
+                                            textAlign: "center"
+                                        }}
+                                    />
+                                </Form.Group>
+                                <div className="d-flex justify-content-between small">
+                                    <span className="text-muted">Code expires in 10 minutes.</span>
                                     <button
                                         type="button"
-                                        onClick={() => setShowForgotNewPassword(!showForgotNewPassword)}
-                                        style={{
-                                            position: "absolute",
-                                            right: "12px",
-                                            top: "50%",
-                                            transform: "translateY(-50%)",
-                                            background: "none",
-                                            border: "none",
-                                            cursor: "pointer",
-                                            color: "#667eea",
-                                            padding: "0",
-                                            display: "flex",
-                                            alignItems: "center",
-                                            justifyContent: "center"
-                                        }}
+                                        className="btn btn-link btn-sm p-0"
+                                        onClick={sendOtp}
+                                        disabled={forgotLoading}
                                     >
-                                        {showForgotNewPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                                        Resend code
                                     </button>
-                                )}
-                            </div>
-                        </Form.Group>
+                                </div>
+                            </>
+                        )}
+
+                        {forgotStep === 'password' && (
+                            <>
+                                <Form.Group controlId="forgotNewPassword" className="mb-3">
+                                    <Form.Label className="fw-semibold">New Password</Form.Label>
+                                    <div style={{ position: "relative" }}>
+                                        <Form.Control
+                                            type={showForgotNewPassword ? "text" : "password"}
+                                            placeholder="At least 8 characters"
+                                            value={forgotNewPassword}
+                                            onChange={(e) => setForgotNewPassword(e.target.value)}
+                                            disabled={forgotLoading}
+                                            autoFocus
+                                            style={{ borderRadius: "0.6rem", padding: "0.75rem 1rem", paddingRight: "2.5rem" }}
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowForgotNewPassword(!showForgotNewPassword)}
+                                            style={{
+                                                position: "absolute", right: "12px", top: "50%",
+                                                transform: "translateY(-50%)", background: "none",
+                                                border: "none", cursor: "pointer", color: "#667eea",
+                                                padding: 0, display: "flex"
+                                            }}
+                                        >
+                                            {showForgotNewPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                                        </button>
+                                    </div>
+                                </Form.Group>
+                                <Form.Group controlId="forgotConfirmPassword" className="mb-3">
+                                    <Form.Label className="fw-semibold">Confirm New Password</Form.Label>
+                                    <Form.Control
+                                        type={showForgotNewPassword ? "text" : "password"}
+                                        placeholder="Re-enter new password"
+                                        value={forgotConfirmPassword}
+                                        onChange={(e) => setForgotConfirmPassword(e.target.value)}
+                                        disabled={forgotLoading}
+                                        style={{ borderRadius: "0.6rem", padding: "0.75rem 1rem" }}
+                                    />
+                                </Form.Group>
+                            </>
+                        )}
                     </Modal.Body>
                     <Modal.Footer>
                         <Button
                             variant="outline-secondary"
                             type="button"
-                            onClick={() => setShowForgotModal(false)}
+                            onClick={() => {
+                                setForgotError('');
+                                if (forgotStep === 'otp') setForgotStep('email');
+                                else setShowForgotModal(false);
+                            }}
                             disabled={forgotLoading}
                         >
-                            Cancel
+                            {forgotStep === 'otp' ? 'Back' : 'Cancel'}
                         </Button>
-                        <Button type="submit" disabled={forgotLoading}>
-                            {forgotLoading ? "Changing..." : "Change Password"}
+                        <Button type="submit" disabled={forgotLoading} style={{ background: '#667eea', border: 'none' }}>
+                            {forgotStep === 'email' && (forgotLoading ? 'Sending...' : 'Send Code')}
+                            {forgotStep === 'otp' && (forgotLoading ? 'Verifying...' : 'Verify Code')}
+                            {forgotStep === 'password' && (forgotLoading ? 'Saving...' : 'Reset Password')}
                         </Button>
                     </Modal.Footer>
                 </Form>

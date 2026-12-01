@@ -21,7 +21,7 @@ import { FACULTY_THEME } from '../../themes/facultyTheme';
 
 const GRADES = [
     'A', 'A-', 'B+', 'B', 'B-',
-    'C+', 'C', 'C-', 'D+', 'D', 'F', 'NA'
+    'C+', 'C', 'C-', 'D+', 'D', 'F'
 ];
 
 export default function GPAAttainmentGraph() {
@@ -59,14 +59,7 @@ export default function GPAAttainmentGraph() {
 
             const distribution = GRADES.map(grade => ({
                 grade,
-                count: students.filter(student => {
-                    const studentGrade =
-                        student.isComplete === false
-                            ? 'NA'
-                            : (student.grade || 'NA');
-
-                    return studentGrade === grade;
-                }).length
+                count: students.filter(student => student.grade === grade).length
             }));
 
             setData(distribution);

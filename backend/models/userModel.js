@@ -24,6 +24,11 @@ const userSchema = mongoose.Schema({
         type: Date,
         select: false
     },
+    passwordResetAttempts: {
+        type: Number,
+        default: 0,
+        select: false
+    },
     role: {
         type: String,
         enum: ['admin', 'faculty'],

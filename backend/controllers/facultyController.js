@@ -117,6 +117,11 @@ const calculateCourseStudentGrade = (student, assessments, results) => {
 
             if (marks.complete) {
                 category.completed++;
+            }
+
+            // Count whatever has been entered (blank questions = 0) so the
+            // obtained total is shown even before every mark is in.
+            if (result) {
                 category.obtained += marks.obtained;
                 category.max += marks.max;
             }
@@ -150,13 +155,16 @@ const calculateCourseStudentGrade = (student, assessments, results) => {
         ? Number(totalPercentage.toFixed(2))
         : null;
 
-    const gradeInfo = getGradeInfo(percentage);
+    // Grade from final percentage when complete, otherwise from marks obtained so far
+    const gradeInfo = getGradeInfo(percentage ?? Number(totalPercentage.toFixed(2)));
 
     return {
         student,
         assessments: studentAssessments,
         totalObtained,
         totalMaxMarks,
+        // Weighted marks obtained so far (out of 100); equals percentage once complete
+        weightedTotal: Number(totalPercentage.toFixed(2)),
         percentage,
         gpa: gradeInfo.gpa,
         grade: gradeInfo.grade,
@@ -2002,7 +2010,8 @@ const getCourseAwardList = async (req, res) => {
                     ((weights.Quiz ?? 0) + (weights.Assignment ?? 0)).toFixed(2)
                 ),
 
-                total: summary.percentage,
+                total: summary.weightedTotal,
+                percentage: summary.percentage,
                 grade: summary.grade,
                 gpa: summary.gpa,
                 isComplete: summary.isComplete

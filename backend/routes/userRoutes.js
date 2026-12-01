@@ -4,6 +4,7 @@ const {
     authUser,
     registerUser,
     requestPasswordReset,
+    verifyResetOtp,
     resetPassword,
     updateProfile,
     updatePassword,
@@ -13,6 +14,7 @@ const { protect, admin } = require('../middleware/authMiddleware');
 
 router.post('/login', authUser);
 router.post('/forgot-password', requestPasswordReset);
+router.post('/verify-otp', verifyResetOtp);
 router.post('/reset-password', resetPassword);
 router.post('/change-password', changePasswordForgot);
 router.put('/profile', protect, updateProfile);

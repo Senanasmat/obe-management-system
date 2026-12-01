@@ -426,9 +426,7 @@ const CourseView = () => {
                 const gradesMap = {};
                 r.data.studentGrades.forEach(sg => {
                     gradesMap[sg.student._id] = {
-                        percentage: sg.percentage == null
-                            ? 'N/A'
-                            : Number(sg.percentage).toFixed(2),
+                        percentage: Number(sg.percentage ?? sg.weightedTotal ?? 0).toFixed(2),
 
                         gpa: sg.gpa == null
                             ? 'N/A'

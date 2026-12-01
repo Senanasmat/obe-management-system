@@ -454,7 +454,7 @@ export default function PLOAttainmentGraph() {
                                                         ? 'attainment'
                                                         : 'average'
                                                 }
-                                                fill="FACULTY_THEME.colors.primary"
+                                                fill={FACULTY_THEME.colors.primary}
                                                 maxBarSize={120}
                                             />
                                         </BarChart>

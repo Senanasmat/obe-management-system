@@ -493,7 +493,7 @@ export default function MarksGPA() {
                                         <XAxis dataKey="name" hide />
                                         <YAxis domain={[0, 100]} />
                                         <Tooltip />
-                                        <Bar dataKey="total" fill="FACULTY_THEME.colors.primary" />
+                                        <Bar dataKey="total" fill={FACULTY_THEME.colors.primary} />
                                     </BarChart>
                                 </ResponsiveContainer>
                             </div>

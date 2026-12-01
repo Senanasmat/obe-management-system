@@ -22,7 +22,7 @@ const REPORT_TYPES = [
     { value: 'student', label: 'Student Performance Report' }
 ];
 
-const COLORS = ['FACULTY_THEME.colors.primary', 'FACULTY_THEME.colors.secondary', '#198754', '#d97706', '#dc2626', '#0dcaf0'];
+const COLORS = [FACULTY_THEME.colors.primary, FACULTY_THEME.colors.secondary,'#198754', '#d97706', '#dc2626', '#0dcaf0'];
 
 const FacultyReports = () => {
     const { user } = useAuth();
@@ -144,16 +144,20 @@ const FacultyReports = () => {
                 };
             }
 
-            const studentData = data.studentGrades.map(sg => ({
-                ...sg.student,
-                percentage: sg.percentage.toFixed(2),
-                gpa: sg.gpa.toFixed(2),
-                grade: sg.grade,
-                totalObtained: sg.totalObtained,
-                totalMaxMarks: sg.totalMaxMarks,
-                assessmentCount: sg.assessments.length,
-                status: sg.percentage >= 50 ? 'Pass' : 'Fail'
-            }));
+            const studentData = data.studentGrades.map(sg => {
+                // percentage is null until all marks are in; fall back to marks obtained so far
+                const pct = Number(sg.percentage ?? sg.weightedTotal ?? 0);
+                return {
+                    ...sg.student,
+                    percentage: pct.toFixed(2),
+                    gpa: sg.gpa != null ? Number(sg.gpa).toFixed(2) : '0.00',
+                    grade: sg.grade || 'N/A',
+                    totalObtained: sg.totalObtained,
+                    totalMaxMarks: sg.totalMaxMarks,
+                    assessmentCount: sg.assessments.length,
+                    status: sg.isComplete ? (pct >= 50 ? 'Pass' : 'Fail') : 'In Progress'
+                };
+            });
 
             console.log('Processed Student Data:', studentData);
 
@@ -433,7 +437,7 @@ const FacultyReports = () => {
                                                             <XAxis dataKey="type" />
                                                             <YAxis />
                                                             <Tooltip />
-                                                            <Bar dataKey="count" fill="FACULTY_THEME.colors.primary" />
+                                                            <Bar dataKey="count" fill={FACULTY_THEME.colors.primary} />
                                                         </BarChart>
                                                     </ResponsiveContainer>
                                                 </div>
@@ -620,7 +624,7 @@ const FacultyReports = () => {
                                                                         </Badge>
                                                                     </td>
                                                                     <td className="px-3 py-2 text-center">
-                                                                        <Badge bg={student.status === 'Pass' ? 'success' : 'danger'}>
+                                                                        <Badge bg={student.status === 'Pass' ? 'success' : student.status === 'Fail' ? 'danger' : 'secondary'}>
                                                                             {student.status}
                                                                         </Badge>
                                                                     </td>

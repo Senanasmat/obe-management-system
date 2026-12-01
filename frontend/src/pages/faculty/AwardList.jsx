@@ -16,22 +16,17 @@ const fmt = value =>
         : Number(value).toFixed(2);
 
 const GRADES = [
-    ['85-100', '4.00', 'A', ''],
-    ['80-84', '3.66', 'A-', ''],
-    ['75-79', '3.33', 'B+', ''],
-    ['71-74', '3.00', 'B', ''],
-    ['68-70', '2.66', 'B-', ''],
-    ['64-67', '2.33', 'C+', ''],
-    ['61-63', '2.00', 'C', ''],
-    ['58-60', '1.66', 'C-', ''],
-    ['54-57', '1.30', 'D+', ''],
-    ['50-53', '1.00', 'D', ''],
-    ['0-49', '0.00', 'F', ''],
-    ['-', '-', 'I', 'Incomplete'],
-    ['-', '-', 'W', 'Withdrawal'],
-    ['-', '-', 'X', 'Exempted'],
-    ['-', '-', 'IP', 'In Progress'],
-    ['-', '-', 'WU', 'Short of Attend.']
+    ['85-100', '4.00', 'A'],
+    ['80-84', '3.66', 'A-'],
+    ['75-79', '3.33', 'B+'],
+    ['71-74', '3.00', 'B'],
+    ['68-70', '2.66', 'B-'],
+    ['64-67', '2.33', 'C+'],
+    ['61-63', '2.00', 'C'],
+    ['58-60', '1.66', 'C-'],
+    ['54-57', '1.30', 'D+'],
+    ['50-53', '1.00', 'D'],
+    ['0-49', '0.00', 'F']
 ];
 
 const GRADE_CODES = GRADES.map(row => row[2]);
@@ -573,12 +568,11 @@ console.log('AWARD WEIGHTS:', data.weights);
                                     <th>Numerical Grade</th>
                                     <th>Grade Point</th>
                                     <th>Letter Grade</th>
-                                    <th>Value Remarks</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 <tr>
-                                    <td colSpan={4} className="fw-semibold">
+                                    <td colSpan={3} className="fw-semibold">
                                         New Policy
                                     </td>
                                 </tr>
