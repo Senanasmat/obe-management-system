@@ -9,6 +9,7 @@ import api from '../../utils/api';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import { useAuth } from '../../context/AuthContext';
 import { FACULTY_THEME } from '../../themes/facultyTheme';
+import { getMainBatch, studentDisplayName } from '../../utils/repeater';
 
 const getId = v => String(v?._id || v || '');
 const number = v => Number(v || 0);
@@ -187,6 +188,7 @@ export default function MarksOBE() {
     }, [columns]);
 
     const students = course?.students || [];
+    const mainBatch = getMainBatch(students);
 
     const findResult = (student, col) => {
         const rows = results[col.assessmentId] || [];
@@ -226,7 +228,7 @@ export default function MarksOBE() {
             ],
             ...students.map(student => [
                 student.regNo,
-                student.name,
+                studentDisplayName(student, mainBatch),
                 ...columns.map(c => {
                     const mark = weightedMark(student, c);
                     return mark === null ? '' : fmt(mark);
@@ -401,7 +403,7 @@ export default function MarksOBE() {
                                             {student.regNo}
                                         </td>
                                         <td style={{ minWidth: 160 }}>
-                                            {student.name}
+                                            {studentDisplayName(student, mainBatch)}
                                         </td>
                                         {columns.map(c => {
                                             const mark = weightedMark(student, c);

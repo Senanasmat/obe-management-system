@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { FACULTY_THEME } from '../../themes/facultyTheme';
+import { getMainBatch, studentDisplayName } from '../../utils/repeater';
 import api from '../../utils/api';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import { Container, Row, Col, Card, Form, Button, Table, Badge } from 'react-bootstrap';
@@ -610,7 +611,7 @@ const FacultyReports = () => {
                                                             {reportData.students.map((student, idx) => (
                                                                 <tr key={student._id}>
                                                                     <td className="px-3 py-2">{idx + 1}</td>
-                                                                    <td className="px-3 py-2 fw-semibold">{student.name}</td>
+                                                                    <td className="px-3 py-2 fw-semibold">{studentDisplayName(student, getMainBatch(reportData.students))}</td>
                                                                     <td className="px-3 py-2 text-muted">{student.regNo}</td>
                                                                     <td className="px-3 py-2 text-center">
                                                                         <strong>{student.percentage}%</strong>

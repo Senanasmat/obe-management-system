@@ -3,6 +3,7 @@ import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom'
 import api from '../../utils/api';
 import { useAuth } from '../../context/AuthContext';
 import { FACULTY_THEME } from '../../themes/facultyTheme';
+import { getMainBatch, studentDisplayName } from '../../utils/repeater';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 import { Container, Card, Row, Col, Button, Spinner, Badge, Dropdown, Table, Breadcrumb, Modal, Form } from 'react-bootstrap';
@@ -735,10 +736,11 @@ const handleSelectCloStudent = async (student) => {
             'GPA'
         ];
 
+        const awardMainBatch = getMainBatch(awardList);
         const rows = awardList.map((student, index) => [
             index + 1,
             student.regNo,
-            student.name,
+            studentDisplayName(student, awardMainBatch),
             student.batch,
             student.sessional,
             student.midterm,
@@ -1016,6 +1018,7 @@ const handleSelectCloStudent = async (student) => {
 
     const course = assignment.course;
     const faculty = assignment.faculty;
+    const mainBatch = getMainBatch(course?.students || []);
 
     // Helper to get initials
     const getInitials = (name) => {
@@ -1308,7 +1311,7 @@ const handleSelectCloStudent = async (student) => {
                                                     </td>
                                                     <td className="px-3 py-3 text-muted fw-semibold">{idx + 1}</td>
                                                     <td className="px-3 py-3 text-muted">{student.regNo}</td>
-                                                    <td className="px-3 py-3 fw-semibold text-dark">{student.name}</td>
+                                                    <td className="px-3 py-3 fw-semibold text-dark">{studentDisplayName(student, mainBatch)}</td>
                                                     <td className="px-3 py-3">
                                                         <span className="badge bg-light text-dark border px-2 py-1 rounded-pill" style={{ fontSize: '0.75rem' }}>
                                                             {student.batch}
@@ -1387,7 +1390,7 @@ const handleSelectCloStudent = async (student) => {
 
                                             {course.students.map(student => (
                                                 <option key={student._id} value={student._id}>
-                                                    {student.regNo} — {student.name}
+                                                    {student.regNo} — {studentDisplayName(student, mainBatch)}
                                                 </option>
                                             ))}
                                         </Form.Select>

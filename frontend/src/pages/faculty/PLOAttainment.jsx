@@ -12,6 +12,7 @@ import api from '../../utils/api';
 import { useAuth } from '../../context/AuthContext';
 import KPIEditor, { useCourseKPI } from '../../components/KPIEditor';
 import { FACULTY_THEME } from '../../themes/facultyTheme';
+import { getMainBatch, studentDisplayName } from '../../utils/repeater';
 
 const PURPLE = FACULTY_THEME.colors.primary;
 
@@ -87,6 +88,7 @@ export default function PLOAttainment() {
             const termId = getId(assignment.academicTerm);
 
             const students = course.students || [];
+            const mainBatch = getMainBatch(students);
             const courseCloIds = new Set(
                 (course.clos || []).map(getId)
             );
@@ -245,7 +247,7 @@ export default function PLOAttainment() {
                     return {
                         studentId: getId(student),
                         regNo: student.regNo || '',
-                        name: student.name || '',
+                        name: studentDisplayName(student, mainBatch),
                         ploResults
                     };
                 });

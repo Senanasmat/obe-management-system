@@ -82,7 +82,7 @@ const CoursesList = () => {
                 <h3 className="fw-bold mb-0">My Courses</h3>
                 <div className="d-flex align-items-center gap-2">
                     <span className="fw-semibold text-muted small">
-                        Select Academic Term
+                        Select Semester 
                     </span>
 
                     <select

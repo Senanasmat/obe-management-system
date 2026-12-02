@@ -4,6 +4,7 @@ import api from '../../utils/api';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import { useAuth } from '../../context/AuthContext';
 import { FACULTY_THEME } from '../../themes/facultyTheme';
+import { getMainBatch, studentDisplayName } from '../../utils/repeater';
 import {
     Container,
     Table,
@@ -121,6 +122,8 @@ const MarksEntry = () => {
     // =========================================================
     // MANUAL MARK ENTRY
     // =========================================================
+
+    const mainBatch = getMainBatch(students);
 
     const handleMarkChange = (studentId, qIndex, value) => {
         const maxMarks =
@@ -339,7 +342,7 @@ const MarksEntry = () => {
 
                     return [
                         index + 1,
-                        student.name,
+                        studentDisplayName(student, mainBatch),
                         student.regNo,
                         ...questionMarks,
                         total
@@ -1040,9 +1043,7 @@ const MarksEntry = () => {
                                             </td>
 
                                             <td className="px-3 py-2 fw-medium text-dark">
-                                                {
-                                                    student.name
-                                                }
+                                                {studentDisplayName(student, mainBatch)}
                                             </td>
 
                                             <td className="px-3 py-2 text-muted">

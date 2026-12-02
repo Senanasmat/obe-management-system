@@ -148,11 +148,11 @@ const FacultyDashboard = () => {
                 </div>
 
                 {/* Courses List */}
-                <Row xs={1} md={2} lg={2} className="g-3">
+                <Row className="g-4">
                     {loading ? (
                         <Col xs={12}><LoadingSpinner /></Col>
                     ) : filtered.map((a) => (
-                        <Col key={a._id}>
+                        <Col key={a._id} xs={12} sm="auto">
                             <motion.div
                                 initial="hidden"
                                 animate="visible"
@@ -162,10 +162,11 @@ const FacultyDashboard = () => {
                             >
                                 
                                 <Card
-                                    className="text-center"
+                                    className="text-center h-100"
                                     onClick={() => navigate(`/faculty/courses/${a.course._id}`)}
                                     style={{
                                         width: '392px',
+                                        maxWidth: '100%',
                                         borderRadius: '16px',
                                         padding: '28px 28px 20px 28px',
                                         border: '1px solid #e5e7eb',
@@ -206,7 +207,7 @@ const FacultyDashboard = () => {
                                     </p>
 
                                     {/* Buttons */}
-                                    <div className="d-flex justify-content-between mb-3" onClick={(e) => e.stopPropagation()}>
+                                    <div className="d-flex justify-content-between mb-3 mt-auto" onClick={(e) => e.stopPropagation()}>
                                         <Button
                                             size="sm"
                                             onClick={() => navigate(`/faculty/courses/${a.course._id}?tab=Activities`)}

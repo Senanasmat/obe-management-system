@@ -18,6 +18,7 @@ import { useAuth } from '../../context/AuthContext';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import KPIEditor, { useCourseKPI } from '../../components/KPIEditor';
 import { FACULTY_THEME } from '../../themes/facultyTheme';
+import { getMainBatch, studentDisplayName } from '../../utils/repeater';
 
 const PURPLE = FACULTY_THEME.colors.primary;
 
@@ -362,7 +363,7 @@ export default function CLOAttainment() {
 
         const body = students.map((student) => [
             student.regNo || '',
-            student.name || '',
+            studentDisplayName(student, getMainBatch(students)),
             ...clos.flatMap((clo) => {
                 const result = getCLOResult(student, clo);
                 const percentage = result?.percentage ?? null;
@@ -653,7 +654,7 @@ export default function CLOAttainment() {
                                             {student.regNo}
                                         </td>
 
-                                        <td>{student.name}</td>
+                                        <td>{studentDisplayName(student, getMainBatch(students))}</td>
 
                                         {clos.map((clo) => {
                                             const result = showResults

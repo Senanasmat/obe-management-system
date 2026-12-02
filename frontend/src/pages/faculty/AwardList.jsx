@@ -9,6 +9,7 @@ import * as XLSX from 'xlsx-js-style';
 import api from '../../utils/api';
 import { useAuth } from '../../context/AuthContext';
 import { FACULTY_THEME } from '../../themes/facultyTheme';
+import { getMainBatch, studentDisplayName } from '../../utils/repeater';
 
 const fmt = value =>
     value == null || value === ''
@@ -182,13 +183,21 @@ console.log('AWARD WEIGHTS:', data.weights);
         ...(options.gpa ? ['GPA'] : [])
     ];
 
+    const mainBatch = getMainBatch(
+        records.map(r => ({ batch: getStudent(r).batch || r.batch }))
+    );
+
     const rowValues = (record, index) => {
         const student = getStudent(record);
 
         return [
             index + 1,
             student.regNo || record.regNo || '',
-            student.name || record.name || '',
+            studentDisplayName(
+                { batch: student.batch || record.batch },
+                mainBatch,
+                student.name || record.name || ''
+            ),
             ...(options.batch
                 ? [student.batch || record.batch || '']
                 : []),

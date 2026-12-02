@@ -11,6 +11,7 @@ import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { FACULTY_THEME } from '../../themes/facultyTheme';
+import { getMainBatch, studentDisplayName } from '../../utils/repeater';
 
 import {
     ResponsiveContainer,
@@ -134,6 +135,7 @@ export default function CourseConsolidatedReport() {
             );
 
             const students = course.students || [];
+            const mainBatch = getMainBatch(students);
             const termId = getId(assignment.academicTerm);
 
             const courseCloIds = new Set(
@@ -181,7 +183,7 @@ export default function CourseConsolidatedReport() {
                 students.map(student => ({
                     studentId: getId(student),
                     regNo: student.regNo || '',
-                    name: student.name || '',
+                    name: studentDisplayName(student, mainBatch),
                     batch: student.batch || 'Unknown Batch',
                     cloStats: studentStats.get(getId(student)) || [],
                     loaded: studentStats.has(getId(student))
@@ -295,7 +297,7 @@ export default function CourseConsolidatedReport() {
                     return {
                         studentId: getId(student),
                         regNo: student.regNo || '',
-                        name: student.name || '',
+                        name: studentDisplayName(student, mainBatch),
                         ploResults
                     };
                 });

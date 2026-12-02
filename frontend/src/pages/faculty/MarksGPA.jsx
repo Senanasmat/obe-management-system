@@ -15,6 +15,7 @@ import * as XLSX from 'xlsx-js-style';
 import api from '../../utils/api';
 import { useAuth } from '../../context/AuthContext';
 import { FACULTY_THEME } from '../../themes/facultyTheme';
+import { getMainBatch, studentDisplayName } from '../../utils/repeater';
 
 const getId = value => String(value?._id || value || '');
 const num = value => Number(value || 0);
@@ -234,6 +235,8 @@ export default function MarksGPA() {
         }
     };
 
+    const mainBatch = getMainBatch(rows.map(row => row.student));
+
     const displayed = (row, activity) => {
         const mark = row.activityMarks[getId(activity)];
         if (!mark) return '—';
@@ -258,7 +261,7 @@ export default function MarksGPA() {
         ...rows.map(row => [
             row.index,
             row.student.regNo,
-            row.student.name,
+            studentDisplayName(row.student, mainBatch),
             ...(reportMode === 'detail'
                 ? activities.map(a => displayed(row, a))
                 : CATEGORY.map(c => fmt(row.categoryTotals[c.key]))),
@@ -609,7 +612,7 @@ export default function MarksGPA() {
                                             <td style={{ color: 'FACULTY_THEME.colors.primary' }}>
                                                 {row.student.regNo}
                                             </td>
-                                            <td>{row.student.name}</td>
+                                            <td>{studentDisplayName(row.student, mainBatch)}</td>
 
                                             {reportMode === 'detail'
                                                 ? activities.map(a => (
