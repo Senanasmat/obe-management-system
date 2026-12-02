@@ -41,6 +41,8 @@ function CLOList() {
     const [expandedCloId, setExpandedCloId] = useState(null);
     const [mappingCloId, setMappingCloId] = useState(null);
     const [mappingForm, setMappingForm] = useState(emptyMapping);
+    // null = adding a new mapping, otherwise the id of the mapping being edited
+    const [editingMappingId, setEditingMappingId] = useState(null);
 
     const [editingCloId, setEditingCloId] = useState(null);
     const [editCode, setEditCode] = useState('');
@@ -234,11 +236,65 @@ function CLOList() {
     const openMappingForm = (cloId) => {
         setError('');
         setSuccess('');
+        setEditingMappingId(null);
         setMappingCloId(cloId);
         setMappingForm({
             ...emptyMapping,
             batch: batches.length === 1 ? batches[0] : ''
         });
+    };
+
+    const openEditMapping = (cloId, mapping) => {
+        setError('');
+        setSuccess('');
+        setEditingMappingId(String(mapping._id));
+        setMappingCloId(cloId);
+        setMappingForm({
+            batch: mapping.batch || '',
+            academicTermId: String(mapping.academicTerm?._id || mapping.academicTerm || ''),
+            ploId: String(mapping.plo?._id || mapping.plo || ''),
+            learningType: mapping.learningType || 'Cognitive',
+            level: mapping.level || '',
+            emphasisLevel: mapping.emphasisLevel || ''
+        });
+    };
+
+    const closeMappingForm = () => {
+        setMappingCloId(null);
+        setEditingMappingId(null);
+        setMappingForm(emptyMapping);
+    };
+
+    const handleDeleteMapping = async (cloCode, mapping) => {
+        setError('');
+        setSuccess('');
+
+        const confirm = await Swal.fire({
+            icon: 'warning',
+            title: 'Delete this mapping?',
+            text: `${cloCode} → ${mapping.plo?.code || 'PLO'} (${mapping.batch}) will be removed.`,
+            showCancelButton: true,
+            confirmButtonText: 'Delete',
+            confirmButtonColor: '#dc3545',
+            cancelButtonText: 'Cancel'
+        });
+
+        if (!confirm.isConfirmed) return;
+
+        try {
+            await api.delete(
+                `${API}/courses/${courseId}/clo-mappings/${mapping._id}`
+            );
+
+            if (editingMappingId === String(mapping._id)) closeMappingForm();
+
+            setSuccess('Mapping deleted successfully.');
+            await loadData();
+        } catch (err) {
+            setError(
+                err.response?.data?.message || 'Unable to delete this mapping.'
+            );
+        }
     };
 
     const handleMappingChange = (field, value) => {
@@ -268,22 +324,35 @@ function CLOList() {
         setSavingMapping(true);
 
         try {
-            await api.post(
-                `${API}/courses/${courseId}/clo-mappings`,
-                {
-                    cloId: mappingCloId,
-                    batch: mappingForm.batch,
-                    academicTermId: mappingForm.academicTermId,
-                    ploId: mappingForm.ploId,
-                    learningType: mappingForm.learningType,
-                    level: mappingForm.level,
-                    emphasisLevel: mappingForm.emphasisLevel
-                }
-            );
+            const payload = {
+                cloId: mappingCloId,
+                batch: mappingForm.batch,
+                academicTermId: mappingForm.academicTermId,
+                ploId: mappingForm.ploId,
+                learningType: mappingForm.learningType,
+                level: mappingForm.level,
+                emphasisLevel: mappingForm.emphasisLevel
+            };
 
-            setMappingCloId(null);
-            setMappingForm(emptyMapping);
-            setSuccess('CLO mapping added successfully.');
+            if (editingMappingId) {
+                await api.put(
+                    `${API}/courses/${courseId}/clo-mappings/${editingMappingId}`,
+                    payload
+                );
+            } else {
+                await api.post(
+                    `${API}/courses/${courseId}/clo-mappings`,
+                    payload
+                );
+            }
+
+            const wasEditing = Boolean(editingMappingId);
+            closeMappingForm();
+            setSuccess(
+                wasEditing
+                    ? 'CLO mapping updated successfully.'
+                    : 'CLO mapping added successfully.'
+            );
             setExpandedCloId(mappingCloId);
 
             await loadData();
@@ -594,6 +663,7 @@ function CLOList() {
                                                                             <th>Learning Type</th>
                                                                             <th>Level</th>
                                                                             <th>Emphasis Level</th>
+                                                                            <th className="text-center" style={{ width: '110px' }}>Actions</th>
                                                                         </tr>
                                                                     </thead>
 
@@ -627,6 +697,34 @@ function CLOList() {
                                                                                     <td>
                                                                                         {mapping.emphasisLevel || '—'}
                                                                                     </td>
+                                                                                    <td className="text-center">
+                                                                                        <div className="d-flex gap-1 justify-content-center">
+                                                                                            <Button
+                                                                                                size="sm"
+                                                                                                variant={
+                                                                                                    editingMappingId === String(mapping._id)
+                                                                                                        ? 'primary'
+                                                                                                        : 'outline-primary'
+                                                                                                }
+                                                                                                title="Edit mapping"
+                                                                                                onClick={() =>
+                                                                                                    openEditMapping(cloId, mapping)
+                                                                                                }
+                                                                                            >
+                                                                                                <Pencil size={15} />
+                                                                                            </Button>
+                                                                                            <Button
+                                                                                                size="sm"
+                                                                                                variant="outline-danger"
+                                                                                                title="Delete mapping"
+                                                                                                onClick={() =>
+                                                                                                    handleDeleteMapping(clo.code, mapping)
+                                                                                                }
+                                                                                            >
+                                                                                                <Trash2 size={15} />
+                                                                                            </Button>
+                                                                                        </div>
+                                                                                    </td>
                                                                                 </tr>
                                                                             )
                                                                         )}
@@ -639,7 +737,7 @@ function CLOList() {
                                                             <Card className="mt-3">
                                                                 <Card.Header>
                                                                     <strong>
-                                                                        Add PLO Mapping for {clo.code}
+                                                                        {editingMappingId ? 'Edit' : 'Add'} PLO Mapping for {clo.code}
                                                                     </strong>
                                                                 </Card.Header>
 
@@ -667,7 +765,10 @@ function CLOList() {
                                                                                             Select batch
                                                                                         </option>
 
-                                                                                        {batches.map((batch) => (
+                                                                                        {(mappingForm.batch && !batches.includes(mappingForm.batch)
+                                                                                            ? [...batches, mappingForm.batch]
+                                                                                            : batches
+                                                                                        ).map((batch) => (
                                                                                             <option
                                                                                                 key={batch}
                                                                                                 value={batch}
@@ -865,16 +966,15 @@ function CLOList() {
                                                                             >
                                                                                 {savingMapping
                                                                                     ? 'Saving...'
-                                                                                    : 'Save Mapping'}
+                                                                                    : editingMappingId
+                                                                                        ? 'Update Mapping'
+                                                                                        : 'Save Mapping'}
                                                                             </Button>
 
                                                                             <Button
                                                                                 type="button"
                                                                                 variant="danger"
-                                                                                onClick={() => {
-                                                                                    setMappingCloId(null);
-                                                                                    setMappingForm(emptyMapping);
-                                                                                }}
+                                                                                onClick={closeMappingForm}
                                                                             >
                                                                                 Close
                                                                             </Button>

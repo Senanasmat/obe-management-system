@@ -2531,6 +2531,118 @@ const createCourseCLOMapping = async (req, res) => {
     }
 };
 
+// Finds a mapping that belongs to a course assigned to the logged-in faculty.
+const findOwnedCLOMapping = async (req, res) => {
+    const { courseId, mappingId } = req.params;
+
+    if (
+        !mongoose.Types.ObjectId.isValid(courseId) ||
+        !mongoose.Types.ObjectId.isValid(mappingId)
+    ) {
+        res.status(400).json({ message: 'Invalid course or mapping ID.' });
+        return null;
+    }
+
+    const assignment = await CourseAssignment.findOne({
+        faculty: req.user._id,
+        course: courseId
+    });
+
+    if (!assignment) {
+        res.status(403).json({ message: 'This course is not assigned to you.' });
+        return null;
+    }
+
+    const mapping = await CLOMapping.findOne({ _id: mappingId, course: courseId });
+
+    if (!mapping) {
+        res.status(404).json({ message: 'Mapping not found.' });
+        return null;
+    }
+
+    return mapping;
+};
+
+// UPDATE A CLO -> PLO MAPPING
+const updateCourseCLOMapping = async (req, res) => {
+    try {
+        const mapping = await findOwnedCLOMapping(req, res);
+        if (!mapping) return;
+
+        const {
+            ploId,
+            academicTermId,
+            batch,
+            learningType,
+            level,
+            emphasisLevel
+        } = req.body;
+
+        if (!ploId || !academicTermId || !batch?.trim()) {
+            return res.status(400).json({
+                message: 'PLO, academic term, and batch are required.'
+            });
+        }
+
+        const [plo, academicTerm, studentExists] = await Promise.all([
+            PLO.findById(ploId),
+            AcademicTerm.findById(academicTermId),
+            Student.exists({ batch: batch.trim() })
+        ]);
+
+        if (!plo) {
+            return res.status(404).json({ message: 'PLO not found.' });
+        }
+
+        if (!academicTerm) {
+            return res.status(404).json({ message: 'Academic term not found.' });
+        }
+
+        if (!studentExists) {
+            return res.status(400).json({
+                message: 'No students were found in this batch.'
+            });
+        }
+
+        mapping.plo = ploId;
+        mapping.academicTerm = academicTermId;
+        mapping.batch = batch.trim();
+        mapping.learningType = learningType || 'Cognitive';
+        mapping.level = level || '';
+        mapping.emphasisLevel = emphasisLevel || '';
+        await mapping.save();
+
+        const populatedMapping = await CLOMapping.findById(mapping._id)
+            .populate('clo', 'code description')
+            .populate('plo', 'code title description')
+            .populate('academicTerm', 'name season year');
+
+        res.json(populatedMapping);
+    } catch (error) {
+        if (error.code === 11000) {
+            return res.status(409).json({
+                message: 'This CLO is already mapped to that PLO for this batch and academic term.'
+            });
+        }
+
+        res.status(400).json({ message: error.message });
+    }
+};
+
+// DELETE A CLO -> PLO MAPPING
+const deleteCourseCLOMapping = async (req, res) => {
+    try {
+        const mapping = await findOwnedCLOMapping(req, res);
+        if (!mapping) return;
+
+        await mapping.deleteOne();
+
+        res.json({ message: 'Mapping deleted successfully.' });
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
 const getAcademicTermsForFaculty = async (req, res) => {
     try {
         const terms = await AcademicTerm.find({})
@@ -2633,6 +2745,8 @@ module.exports = {
     getStudentCLOAnalytics,
     getCourseCLOMappings,
     createCourseCLOMapping,
+    updateCourseCLOMapping,
+    deleteCourseCLOMapping,
     getAcademicTermsForFaculty,
     generateMarksTemplate,
     importMarksFromExcel

@@ -22,6 +22,8 @@ const {
     getStudentCLOAnalytics,
     getCourseCLOMappings,
     createCourseCLOMapping,
+    updateCourseCLOMapping,
+    deleteCourseCLOMapping,
     getAcademicTermsForFaculty,
     generateMarksTemplate,
     importMarksFromExcel,
@@ -92,6 +94,20 @@ router.post(
     protect,
     faculty,
     createCourseCLOMapping
+);
+
+router.put(
+    '/courses/:courseId/clo-mappings/:mappingId',
+    protect,
+    faculty,
+    updateCourseCLOMapping
+);
+
+router.delete(
+    '/courses/:courseId/clo-mappings/:mappingId',
+    protect,
+    faculty,
+    deleteCourseCLOMapping
 );
 
 router.get(
