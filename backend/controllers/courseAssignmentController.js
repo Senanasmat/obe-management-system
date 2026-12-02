@@ -53,6 +53,12 @@ const createAssignment = async (req, res) => {
         res.status(201).json(Array.isArray(faculty) ? populated : populated[0]);
 
     } catch (error) {
+        if (error.code === 11000) {
+            return res.status(400).json({
+                message: 'This course is already assigned to this faculty for the selected academic term.'
+            });
+        }
+
         res.status(400).json({
             message: error.message
         });

@@ -1704,6 +1704,17 @@ const updateCourseCLO = async (req, res) => {
             });
         }
 
+        const assignment = await CourseAssignment.findOne({
+            faculty: req.user._id,
+            course: courseId
+        });
+
+        if (!assignment) {
+            return res.status(403).json({
+                message: 'This course is not assigned to you.'
+            });
+        }
+
         const course = await Course.findById(courseId).populate('clos');
 
         if (!course) {

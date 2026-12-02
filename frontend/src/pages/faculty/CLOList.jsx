@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import {
     Alert,
@@ -10,6 +10,8 @@ import {
     Row,
     Table
 } from 'react-bootstrap';
+import { Pencil, Trash2, Check, X } from 'lucide-react';
+import Swal from 'sweetalert2';
 import api from '../../utils/api';
 import LoadingSpinner from '../../components/LoadingSpinner';
 
@@ -39,6 +41,11 @@ function CLOList() {
     const [expandedCloId, setExpandedCloId] = useState(null);
     const [mappingCloId, setMappingCloId] = useState(null);
     const [mappingForm, setMappingForm] = useState(emptyMapping);
+
+    const [editingCloId, setEditingCloId] = useState(null);
+    const [editCode, setEditCode] = useState('');
+    const [editDescription, setEditDescription] = useState('');
+    const [savingEdit, setSavingEdit] = useState(false);
 
     const [loading, setLoading] = useState(true);
     const [savingClo, setSavingClo] = useState(false);
@@ -147,6 +154,80 @@ function CLOList() {
             );
         } finally {
             setSavingClo(false);
+        }
+    };
+
+    const startEditCLO = (clo) => {
+        setError('');
+        setSuccess('');
+        setEditingCloId(String(clo._id));
+        setEditCode(clo.code || '');
+        setEditDescription(clo.description || '');
+    };
+
+    const cancelEditCLO = () => {
+        setEditingCloId(null);
+        setEditCode('');
+        setEditDescription('');
+    };
+
+    const handleUpdateCLO = async (cloId) => {
+        setError('');
+        setSuccess('');
+
+        if (!editCode.trim() || !editDescription.trim()) {
+            setError('Please enter both CLO code and description.');
+            return;
+        }
+
+        setSavingEdit(true);
+
+        try {
+            await api.put(`${API}/courses/${courseId}/clos/${cloId}`, {
+                code: editCode.trim(),
+                description: editDescription.trim()
+            });
+
+            cancelEditCLO();
+            setSuccess('CLO updated successfully.');
+            await loadData();
+        } catch (err) {
+            setError(
+                err.response?.data?.message || 'Unable to update CLO.'
+            );
+        } finally {
+            setSavingEdit(false);
+        }
+    };
+
+    const handleDeleteCLO = async (clo) => {
+        setError('');
+        setSuccess('');
+
+        const confirm = await Swal.fire({
+            icon: 'warning',
+            title: `Delete ${clo.code}?`,
+            text: 'This CLO will be removed from the course.',
+            showCancelButton: true,
+            confirmButtonText: 'Delete',
+            confirmButtonColor: '#dc3545',
+            cancelButtonText: 'Cancel'
+        });
+
+        if (!confirm.isConfirmed) return;
+
+        try {
+            await api.delete(`${API}/courses/${courseId}/clos/${clo._id}`);
+
+            if (expandedCloId === String(clo._id)) setExpandedCloId(null);
+            if (mappingCloId === String(clo._id)) setMappingCloId(null);
+
+            setSuccess(`${clo.code} deleted successfully.`);
+            await loadData();
+        } catch (err) {
+            setError(
+                err.response?.data?.message || 'Unable to delete CLO.'
+            );
         }
     };
 
@@ -333,6 +414,7 @@ function CLOList() {
                                 <th style={{ width: '110px' }}>Type</th>
                                 <th style={{ width: '100px' }}>Active</th>
                                 <th style={{ width: '75px' }}>Mappings</th>
+                                <th style={{ width: '120px' }} className="text-center">Actions</th>
                             </tr>
                         </thead>
 
@@ -341,14 +423,26 @@ function CLOList() {
                                 const cloId = getCloId(clo);
                                 const cloMappings = getCloMappings(cloId);
                                 const isExpanded = expandedCloId === cloId;
+                                const isEditing = editingCloId === cloId;
 
                                 return (
-                                    <>
-                                        <tr key={cloId}>
+                                    <Fragment key={cloId}>
+                                        <tr>
                                             <td>{index + 1}</td>
 
                                             <td>
-                                                <strong>{clo.code}</strong>
+                                                {isEditing ? (
+                                                    <Form.Control
+                                                        size="sm"
+                                                        value={editCode}
+                                                        onChange={(e) => setEditCode(e.target.value)}
+                                                        placeholder="e.g. CLO1"
+                                                        disabled={savingEdit}
+                                                        autoFocus
+                                                    />
+                                                ) : (
+                                                    <strong>{clo.code}</strong>
+                                                )}
                                                 <div className="mt-1">
                                                     <Badge
                                                         bg={
@@ -364,7 +458,21 @@ function CLOList() {
                                                 </div>
                                             </td>
 
-                                            <td>{clo.description}</td>
+                                            <td>
+                                                {isEditing ? (
+                                                    <Form.Control
+                                                        as="textarea"
+                                                        rows={2}
+                                                        size="sm"
+                                                        value={editDescription}
+                                                        onChange={(e) => setEditDescription(e.target.value)}
+                                                        placeholder="Enter CLO description"
+                                                        disabled={savingEdit}
+                                                    />
+                                                ) : (
+                                                    clo.description
+                                                )}
+                                            </td>
                                             <td>Custom</td>
                                             <td>
                                                 <Badge bg="success">
@@ -393,11 +501,55 @@ function CLOList() {
                                                     {isExpanded ? '−' : '⌄'}
                                                 </Button>
                                             </td>
+
+                                            <td className="text-center">
+                                                {isEditing ? (
+                                                    <div className="d-flex gap-1 justify-content-center">
+                                                        <Button
+                                                            size="sm"
+                                                            variant="success"
+                                                            title="Save"
+                                                            disabled={savingEdit}
+                                                            onClick={() => handleUpdateCLO(cloId)}
+                                                        >
+                                                            <Check size={16} />
+                                                        </Button>
+                                                        <Button
+                                                            size="sm"
+                                                            variant="outline-secondary"
+                                                            title="Cancel"
+                                                            disabled={savingEdit}
+                                                            onClick={cancelEditCLO}
+                                                        >
+                                                            <X size={16} />
+                                                        </Button>
+                                                    </div>
+                                                ) : (
+                                                    <div className="d-flex gap-1 justify-content-center">
+                                                        <Button
+                                                            size="sm"
+                                                            variant="outline-primary"
+                                                            title="Edit CLO"
+                                                            onClick={() => startEditCLO(clo)}
+                                                        >
+                                                            <Pencil size={16} />
+                                                        </Button>
+                                                        <Button
+                                                            size="sm"
+                                                            variant="outline-danger"
+                                                            title="Delete CLO"
+                                                            onClick={() => handleDeleteCLO(clo)}
+                                                        >
+                                                            <Trash2 size={16} />
+                                                        </Button>
+                                                    </div>
+                                                )}
+                                            </td>
                                         </tr>
 
                                         {isExpanded && (
-                                            <tr key={`${cloId}-mappings`}>
-                                                <td colSpan={6}>
+                                            <tr>
+                                                <td colSpan={7}>
                                                     <div className="px-3 py-2">
                                                         <div className="d-flex justify-content-between align-items-center mb-2">
                                                             <h5 className="mb-0">
@@ -735,7 +887,7 @@ function CLOList() {
                                                 </td>
                                             </tr>
                                         )}
-                                    </>
+                                    </Fragment>
                                 );
                             })}
                         </tbody>
