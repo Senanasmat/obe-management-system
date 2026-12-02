@@ -6,6 +6,7 @@ const { Result, ALL_MODELS } = require('../models/assessmentModel');
 const User = require('../models/userModel');
 const Activity = require('../models/activityModel');
 const logActivity = require('../utils/activityLogger');
+const { compareNewestFirst, syncCourseStudents } = require('../utils/termContext');
 
 // --- Referential integrity helpers ---
 
@@ -192,10 +193,31 @@ const enrollStudents = async (req, res) => {
         const { studentIds } = req.body;
         const course = await Course.findById(req.params.id);
         if (!course) return res.status(404).json({ message: 'Course not found' });
-        course.students = studentIds || [];
-        await course.save();
-        await course.populate('students', 'name regNo batch');
-        res.json(course);
+
+        // Rosters are kept per academic term. The admin screen has no term
+        // picker, so this updates the course's newest term. If the course
+        // isn't assigned yet, the list is stored on the course and copied
+        // into the first assignment when it is created.
+        const assignments = await CourseAssignment.find({ course: course._id })
+            .populate('academicTerm', 'name season year');
+
+        if (assignments.length) {
+            const newest = [...assignments].sort(compareNewestFirst)[0];
+            const newestTermId = String(newest.academicTerm?._id || newest.academicTerm);
+
+            await CourseAssignment.updateMany(
+                { course: course._id, academicTerm: newestTermId },
+                { $set: { students: studentIds || [] } }
+            );
+            await syncCourseStudents(course._id);
+        } else {
+            course.students = studentIds || [];
+            await course.save();
+        }
+
+        const updated = await Course.findById(course._id)
+            .populate('students', 'name regNo batch');
+        res.json(updated);
     } catch (error) {
         res.status(500).json({ message: error.message });
     }

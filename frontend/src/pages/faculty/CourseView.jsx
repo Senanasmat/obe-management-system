@@ -519,7 +519,7 @@ const CourseView = () => {
         try {
             const config = { headers: { Authorization: `Bearer ${user.token}` } };
             await api.put(
-                `/api/admin/courses/${assignment.course._id}/enroll`,
+                `/api/faculty/courses/${courseId}/enroll`,
                 { studentIds: [...enrolledStudentIds] },
                 config
             );
@@ -570,7 +570,7 @@ const CourseView = () => {
         try {
             const config = { headers: { Authorization: `Bearer ${user.token}` } };
             await api.put(
-                `/api/admin/courses/${assignment.course._id}/enroll`,
+                `/api/faculty/courses/${courseId}/enroll`,
                 { studentIds: [...new Set([...enrolledStudentIds, ...batchStudentIds])] },
                 config
             );
@@ -624,7 +624,7 @@ const CourseView = () => {
             const config = { headers: { Authorization: `Bearer ${user.token}` } };
             const newEnrolledIds = new Set([...enrolledStudentIds].filter(id => !studentCheckboxes.has(id)));
             await api.put(
-                `/api/admin/courses/${assignment.course._id}/enroll`,
+                `/api/faculty/courses/${courseId}/enroll`,
                 { studentIds: [...newEnrolledIds] },
                 config
             );
@@ -648,7 +648,7 @@ const CourseView = () => {
         try {
             const config = { headers: { Authorization: `Bearer ${user.token}` } };
             await api.put(
-                `/api/admin/courses/${assignment.course._id}/enroll`,
+                `/api/faculty/courses/${courseId}/enroll`,
                 { studentIds: [] },
                 config
             );

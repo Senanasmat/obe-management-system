@@ -18,7 +18,9 @@ if (process.env.NODE_ENV !== 'production') {
 if (!process.env.MONGO_URI) {
     console.error('CRITICAL ERROR: MONGO_URI is not defined in environment variables.');
 } else {
-    connectDB().catch(err => console.error('Initial DB Connection Error:', err));
+    connectDB()
+        .then(() => require('./migrations/perTermCourseData')())
+        .catch(err => console.error('Initial DB Connection / migration Error:', err));
 }
 
 const app = express();
@@ -33,7 +35,7 @@ const corsOptions = {
     ],
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization']
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Academic-Term']
 };
 app.use(cors(corsOptions));
 app.use(express.json());

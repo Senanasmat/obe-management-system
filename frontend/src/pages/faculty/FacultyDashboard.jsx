@@ -8,6 +8,7 @@ import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import { FACULTY_THEME } from '../../themes/facultyTheme';
+import { setActiveTerm, termIdOf } from '../../utils/activeTerm';
 
 const containerVariants = {
     hidden: { opacity: 0, y: 10 },
@@ -40,6 +41,12 @@ const FacultyDashboard = () => {
     const [loading, setLoading] = useState(() => !localStorage.getItem(CACHE_KEY));
     const { user } = useAuth();
     const navigate = useNavigate();
+
+    // Remember the card's academic term so the course opens with that term's data
+    const openCourse = (assignment, path) => {
+        setActiveTerm(termIdOf(assignment));
+        navigate(path);
+    };
 
     useEffect(() => {
         if (!user?.token) return;
@@ -163,7 +170,7 @@ const FacultyDashboard = () => {
                                 
                                 <Card
                                     className="text-center h-100"
-                                    onClick={() => navigate(`/faculty/courses/${a.course._id}`)}
+                                    onClick={() => openCourse(a, `/faculty/courses/${a.course._id}`)}
                                     style={{
                                         width: '392px',
                                         maxWidth: '100%',
@@ -210,7 +217,7 @@ const FacultyDashboard = () => {
                                     <div className="d-flex justify-content-between mb-3 mt-auto" onClick={(e) => e.stopPropagation()}>
                                         <Button
                                             size="sm"
-                                            onClick={() => navigate(`/faculty/courses/${a.course._id}?tab=Activities`)}
+                                            onClick={() => openCourse(a, `/faculty/courses/${a.course._id}?tab=Activities`)}
                                             style={{ backgroundColor: FACULTY_THEME.colors.primary, border: 'none', borderRadius: '6px' }}
                                         >
                                             Activities
@@ -218,7 +225,7 @@ const FacultyDashboard = () => {
 
                                         <Button
                                             size="sm"
-                                            onClick={() => navigate(`/faculty/courses/${a.course._id}?tab=Reports`)}
+                                            onClick={() => openCourse(a, `/faculty/courses/${a.course._id}?tab=Reports`)}
                                             style={{ backgroundColor: FACULTY_THEME.colors.accent, border: 'none', borderRadius: '6px' }}
                                         >
                                             Reports

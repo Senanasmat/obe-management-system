@@ -22,6 +22,7 @@ const {
     getStudentCLOAnalytics,
     getCourseCLOMappings,
     createCourseCLOMapping,
+    enrollCourseStudents,
     updateCourseCLOMapping,
     deleteCourseCLOMapping,
     getAcademicTermsForFaculty,
@@ -76,6 +77,9 @@ router.get(
 // Course KPI
 router.get('/courses/:courseId/kpi', protect, faculty, getCourseKPI);
 router.put('/courses/:courseId/kpi', protect, faculty, updateCourseKPI);
+
+// Per-term student roster
+router.put('/courses/:courseId/enroll', protect, faculty, enrollCourseStudents);
 
 // Course CLOs
 router.post('/courses/:courseId/clos', protect, faculty, createCourseCLO);

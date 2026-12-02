@@ -7,6 +7,7 @@ import { BookOpen, Users, FileText, Clock } from 'lucide-react';
 import { motion } from 'framer-motion';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import { FACULTY_THEME } from '../../themes/facultyTheme';
+import { setActiveTerm, termIdOf } from '../../utils/activeTerm';
 
 const getInitials = (name) => {
     if (!name) return '??';
@@ -18,6 +19,12 @@ const getInitials = (name) => {
 const CoursesList = () => {
     const { user } = useAuth();
     const navigate = useNavigate();
+
+    // Remember the card's academic term so the course opens with that term's data
+    const openCourse = (assignment, path) => {
+        setActiveTerm(termIdOf(assignment));
+        navigate(path);
+    };
     const [assignments, setAssignments] = useState([]);
     const [academicTerms, setAcademicTerms] = useState([]);
     const [selectedTerm, setSelectedTerm] = useState('');
@@ -121,7 +128,7 @@ const CoursesList = () => {
                                         color: FACULTY_THEME.colors.primary,
                                         cursor: 'pointer',
                                     }}
-                                    onClick={() => navigate(`/faculty/courses/${a.course._id}`)}>
+                                    onClick={() => openCourse(a, `/faculty/courses/${a.course._id}`)}>
                                     {a.course.code} - {a.course.name}
                                 </h6>
 
@@ -144,7 +151,7 @@ const CoursesList = () => {
                                 <div className="d-flex justify-content-between mb-3" onClick={(e) => e.stopPropagation()}>
                                     <Button
                                         size="sm"
-                                        onClick={() => navigate(`/faculty/courses/${a.course._id}?tab=Activities`)}
+                                        onClick={() => openCourse(a, `/faculty/courses/${a.course._id}?tab=Activities`)}
                                         style={{ backgroundColor: FACULTY_THEME.colors.primary, border: 'none', borderRadius: '6px' }}
                                     >
                                         Activities
@@ -152,7 +159,7 @@ const CoursesList = () => {
 
                                     <Button
                                         size="sm"
-                                        onClick={() => navigate(`/faculty/courses/${a.course._id}?tab=Reports`)}
+                                        onClick={() => openCourse(a, `/faculty/courses/${a.course._id}?tab=Reports`)}
                                         style={{ backgroundColor: FACULTY_THEME.colors.accent, border: 'none', borderRadius: '6px' }}
                                     >
                                         Reports

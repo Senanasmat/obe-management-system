@@ -5,6 +5,21 @@ const CLOMapping = require('../models/cloMappingModel');
 const AcademicTerm = require('../models/academicTermModel');
 const mongoose = require('mongoose');
 const logActivity = require('../utils/activityLogger');
+const {
+    sortAssignmentsForRequest,
+    resolveAssignment,
+    assessmentFilter,
+    rosterIds,
+    syncCourseStudents
+} = require('../utils/termContext');
+
+// The assignment (term) an existing assessment belongs to, if it's this faculty's.
+const assignmentForAssessment = (req, assessment) =>
+    CourseAssignment.findOne({
+        faculty: req.user._id,
+        course: assessment.course,
+        academicTerm: assessment.academicTerm
+    });
 
 const ASSESSMENT_WEIGHTS = {
     Quiz: 10,
@@ -182,21 +197,25 @@ const getAssignedCourses = async (req, res) => {
         })
             .populate({
                 path: 'course',
-                select: 'name code creditHours faculty clos students',
+                select: 'name code creditHours faculty clos',
                 populate: [
                     {
                         path: 'clos',
-                    },
-                    {
-                        path: 'students',
-                        select: 'name regNo batch'
                     }
                 ]
             })
+            .populate('students', 'name regNo batch')
             .populate('faculty', 'name email')
-            .sort({ createdAt: -1 });
+            .populate('academicTerm', 'name season year')
+            .lean();
 
-        res.json(assignments);
+        // course.students = THIS term's roster; requested term first.
+        res.json(
+            sortAssignmentsForRequest(assignments, req).map(a => ({
+                ...a,
+                course: { ...a.course, students: a.students || [] }
+            }))
+        );
     } catch (error) {
         res.status(500).json({ message: error.message });
     }
@@ -236,11 +255,8 @@ const createAssessment = async (req, res) => {
             });
         }
 
-        // 3. Verify faculty assignment
-        const assignment = await CourseAssignment.findOne({
-            faculty: req.user._id,
-            course: courseId
-        });
+        // 3. Verify faculty assignment (for the term being viewed)
+        const assignment = await resolveAssignment(req, courseId);
 
         if (!assignment) {
             return res.status(403).json({
@@ -431,6 +447,7 @@ const createAssessment = async (req, res) => {
             title: title.trim(),
             type,
             course: courseId,
+            academicTerm: assignment.academicTerm?._id || assignment.academicTerm,
             totalMarks: numericTotalMarks,
             gpaWeight: numericGpaWeight,
             activityNature: activityNature || 'None',
@@ -495,34 +512,21 @@ const enterMarks = async (req, res) => {
 
         const assessment = found.doc;
 
-        // 4. Verify faculty assignment
-        const assignment = await CourseAssignment.findOne({
-            faculty: req.user._id,
-            course: assessment.course
-        });
+        // 4. Verify faculty assignment for this assessment's term
+        const assignment = await assignmentForAssessment(req, assessment);
 
         if (!assignment) {
             return res.status(403).json({
-                message: 'This course is not assigned to you.'
+                message: 'This course is not assigned to you for this academic term.'
             });
         }
 
-        // 5. Verify student is enrolled in the course
-        const course = await Course.findById(assessment.course);
-
-        if (!course) {
-            return res.status(404).json({
-                message: 'Course not found.'
-            });
-        }
-
-        const isEnrolled = (course.students || []).some(
-            id => String(id) === String(studentId)
-        );
+        // 5. Verify student is enrolled in the course for that term
+        const isEnrolled = rosterIds(assignment).includes(String(studentId));
 
         if (!isEnrolled) {
             return res.status(400).json({
-                message: 'Student is not enrolled in this course.'
+                message: 'Student is not enrolled in this course for this academic term.'
             });
         }
 
@@ -671,40 +675,28 @@ const getCourseAnalytics = async (req, res) => {
             });
         }
 
-        // 2. Verify faculty assignment
-        const assignmentFilter = {
-            faculty: req.user._id,
-            course: courseId
-        };
+        // 2. Verify faculty assignment for the requested term
+        //    (?academicTermId= wins, otherwise the term being viewed)
+        const assignment = academicTermId
+            ? await CourseAssignment.findOne({
+                faculty: req.user._id,
+                course: courseId,
+                academicTerm: academicTermId
+            })
+            : await resolveAssignment(req, courseId);
 
-        if (academicTermId) {
-            assignmentFilter.academicTerm = academicTermId;
-        }
-
-        const assignments = await CourseAssignment.find(
-            assignmentFilter
-        );
-
-        if (!assignments.length) {
+        if (!assignment) {
             return res.status(403).json({
                 message: 'This course is not assigned to you.'
             });
         }
 
-        // Require an explicit term if multiple terms exist
-        if (!academicTermId && assignments.length > 1) {
-            return res.status(400).json({
-                message:
-                    'This course has multiple academic terms. Please provide academicTermId.'
-            });
-        }
-
-        const selectedTermId = academicTermId ||
-            assignments[0].academicTerm.toString();
+        const selectedTermId = String(
+            assignment.academicTerm?._id || assignment.academicTerm
+        );
 
         // 3. Verify course exists
-        const course = await Course.findById(courseId)
-            .populate('students', 'batch');
+        const course = await Course.findById(courseId);
 
         if (!course) {
             return res.status(404).json({
@@ -712,10 +704,10 @@ const getCourseAnalytics = async (req, res) => {
             });
         }
 
-        // 4. Load assessments
+        // 4. Load this term's assessments
         const allResults = await Promise.all(
             ALL_MODELS.map(Model =>
-                Model.find({ course: courseId })
+                Model.find(assessmentFilter(assignment))
                     .populate('questions.clos')
             )
         );
@@ -764,11 +756,7 @@ const getCourseAnalytics = async (req, res) => {
             assessment: { $in: assessmentIds }
         }).populate('student', 'batch');
 
-        const enrolledStudentIds = new Set(
-            (course.students || []).map(
-                student => String(student._id)
-            )
-        );
+        const enrolledStudentIds = new Set(rosterIds(assignment));
 
         const cloMap = new Map();
 
@@ -927,10 +915,7 @@ const getStudentCLOAnalytics = async (req, res) => {
             });
         }
 
-        const assignment = await CourseAssignment.findOne({
-            faculty: req.user._id,
-            course: courseId
-        });
+        const assignment = await resolveAssignment(req, courseId);
 
         if (!assignment) {
             return res.status(403).json({
@@ -946,20 +931,16 @@ const getStudentCLOAnalytics = async (req, res) => {
             });
         }
 
-        if (
-            !(course.students || []).some(
-                id => String(id._id || id) === studentId
-            )
-        ) {
+        if (!rosterIds(assignment).includes(String(studentId))) {
             return res.status(403).json({
-                message: 'Student is not enrolled in this course.'
+                message: 'Student is not enrolled in this course for this academic term.'
             });
         }
 
         const kpi = Number.isFinite(Number(course.kpi)) ? Number(course.kpi) : 50;
 
         const groups = await Promise.all(
-            ALL_MODELS.map(Model => Model.find({ course: courseId }))
+            ALL_MODELS.map(Model => Model.find(assessmentFilter(assignment)))
         );
 
         const assessments = groups.flat();
@@ -1156,11 +1137,58 @@ const getStudentCLOAnalytics = async (req, res) => {
     }
 };
 
+// SET THE STUDENT ROSTER FOR THE TERM BEING VIEWED
+// PUT /api/faculty/courses/:courseId/enroll  { studentIds: [...] }
+const enrollCourseStudents = async (req, res) => {
+    try {
+        const { courseId } = req.params;
+        const studentIds = [...new Set(
+            (Array.isArray(req.body.studentIds) ? req.body.studentIds : []).map(String)
+        )];
+
+        if (studentIds.some(id => !mongoose.Types.ObjectId.isValid(id))) {
+            return res.status(400).json({ message: 'Invalid student ID.' });
+        }
+
+        const assignment = await resolveAssignment(req, courseId);
+
+        if (!assignment) {
+            return res.status(403).json({ message: 'This course is not assigned to you.' });
+        }
+
+        const existingCount = await Student.countDocuments({ _id: { $in: studentIds } });
+
+        if (existingCount !== studentIds.length) {
+            return res.status(400).json({ message: 'One or more students were not found.' });
+        }
+
+        assignment.students = studentIds;
+        await assignment.save();
+        await syncCourseStudents(courseId);
+
+        await assignment.populate('students', 'name regNo batch');
+
+        res.json({
+            message: 'Students updated for this academic term.',
+            academicTerm: assignment.academicTerm,
+            students: assignment.students
+        });
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
 // GET COURSE ASSESSMENTS — queries all collections and merges
 const getCourseAssessments = async (req, res) => {
     try {
+        const assignment = await resolveAssignment(req, req.params.courseId);
+
+        if (!assignment) {
+            return res.status(403).json({ message: 'This course is not assigned to you.' });
+        }
+
         const results = await Promise.all(
-            ALL_MODELS.map(Model => Model.find({ course: req.params.courseId }))
+            ALL_MODELS.map(Model => Model.find(assessmentFilter(assignment)))
         );
         const all = results.flat().sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
         res.json(all);
@@ -1213,11 +1241,8 @@ const updateAssessment = async (req, res) => {
 
         const { doc } = found;
 
-        // 3. Verify faculty assignment
-        const assignment = await CourseAssignment.findOne({
-            faculty: req.user._id,
-            course: doc.course
-        });
+        // 3. Verify faculty assignment for this assessment's term
+        const assignment = await assignmentForAssessment(req, doc);
 
         if (!assignment) {
             return res.status(403).json({
@@ -1568,11 +1593,8 @@ const deleteAssessment = async (req, res) => {
 
         const { doc, Model } = found;
 
-        // 3. Verify faculty assignment
-        const assignment = await CourseAssignment.findOne({
-            faculty: req.user._id,
-            course: doc.course
-        });
+        // 3. Verify faculty assignment for this assessment's term
+        const assignment = await assignmentForAssessment(req, doc);
 
         if (!assignment) {
             return res.status(403).json({
@@ -1904,10 +1926,7 @@ const getStudentGrades = async (req, res) => {
     try {
         const { courseId } = req.params;
 
-        const assignment = await CourseAssignment.findOne({
-            faculty: req.user._id,
-            course: courseId
-        });
+        const assignment = await resolveAssignment(req, courseId, { populateStudents: true });
 
         if (!assignment) {
             return res.status(403).json({
@@ -1915,8 +1934,7 @@ const getStudentGrades = async (req, res) => {
             });
         }
 
-        const course = await Course.findById(courseId)
-            .populate('students', 'name regNo batch');
+        const course = await Course.findById(courseId);
 
         if (!course) {
             return res.status(404).json({
@@ -1925,7 +1943,7 @@ const getStudentGrades = async (req, res) => {
         }
 
         const assessmentGroups = await Promise.all(
-            ALL_MODELS.map(Model => Model.find({ course: courseId }))
+            ALL_MODELS.map(Model => Model.find(assessmentFilter(assignment)))
         );
 
         const assessments = assessmentGroups.flat();
@@ -1936,7 +1954,7 @@ const getStudentGrades = async (req, res) => {
             }
         });
 
-        const studentGrades = (course.students || []).map(student =>
+        const studentGrades = (assignment.students || []).map(student =>
             calculateCourseStudentGrade(student, assessments, results)
         );
 
@@ -1966,10 +1984,7 @@ const getCourseAwardList = async (req, res) => {
     try {
         const { courseId } = req.params;
 
-        const assignment = await CourseAssignment.findOne({
-            faculty: req.user._id,
-            course: courseId
-        }).populate('academicTerm', 'name season year');
+        const assignment = await resolveAssignment(req, courseId, { populateStudents: true });
 
         if (!assignment) {
             return res.status(403).json({
@@ -1977,8 +1992,7 @@ const getCourseAwardList = async (req, res) => {
             });
         }
 
-        const course = await Course.findById(courseId)
-            .populate('students', 'name regNo batch');
+        const course = await Course.findById(courseId);
 
         if (!course) {
             return res.status(404).json({
@@ -1987,7 +2001,7 @@ const getCourseAwardList = async (req, res) => {
         }
 
         const assessmentGroups = await Promise.all(
-            ALL_MODELS.map(Model => Model.find({ course: courseId }))
+            ALL_MODELS.map(Model => Model.find(assessmentFilter(assignment)))
         );
 
         const assessments = assessmentGroups.flat();
@@ -1998,7 +2012,7 @@ const getCourseAwardList = async (req, res) => {
             }
         });
 
-        const awardList = (course.students || []).map(student => {
+        const awardList = (assignment.students || []).map(student => {
             const summary = calculateCourseStudentGrade(
                 student,
                 assessments,
@@ -2069,10 +2083,7 @@ const generateMarksTemplate = async (req, res) => {
         const xlsx = require('xlsx');
         const { courseId } = req.params;
 
-        const assignment = await CourseAssignment.findOne({
-            faculty: req.user._id,
-            course: courseId
-        });
+        const assignment = await resolveAssignment(req, courseId, { populateStudents: true });
 
         if (!assignment) {
             return res.status(403).json({
@@ -2080,8 +2091,7 @@ const generateMarksTemplate = async (req, res) => {
             });
         }
 
-        const course = await Course.findById(courseId)
-            .populate('students', 'name regNo');
+        const course = await Course.findById(courseId);
 
         if (!course) {
             return res.status(404).json({
@@ -2090,7 +2100,7 @@ const generateMarksTemplate = async (req, res) => {
         }
 
         const groups = await Promise.all(
-            ALL_MODELS.map(Model => Model.find({ course: courseId }))
+            ALL_MODELS.map(Model => Model.find(assessmentFilter(assignment)))
         );
 
         const assessments = groups.flat().sort(
@@ -2115,7 +2125,7 @@ const generateMarksTemplate = async (req, res) => {
 
         const rows = [columns, descriptions];
 
-        for (const student of course.students || []) {
+        for (const student of assignment.students || []) {
             rows.push([
                 student.regNo,
                 student.name,
@@ -2192,10 +2202,7 @@ const importMarksFromExcel = async (req, res) => {
             });
         }
 
-        const assignment = await CourseAssignment.findOne({
-            faculty: req.user._id,
-            course: courseId
-        });
+        const assignment = await resolveAssignment(req, courseId, { populateStudents: true });
 
         if (!assignment) {
             return res.status(403).json({
@@ -2203,8 +2210,7 @@ const importMarksFromExcel = async (req, res) => {
             });
         }
 
-        const course = await Course.findById(courseId)
-            .populate('students', 'name regNo');
+        const course = await Course.findById(courseId);
 
         if (!course) {
             return res.status(404).json({
@@ -2213,7 +2219,7 @@ const importMarksFromExcel = async (req, res) => {
         }
 
         const groups = await Promise.all(
-            ALL_MODELS.map(Model => Model.find({ course: courseId }))
+            ALL_MODELS.map(Model => Model.find(assessmentFilter(assignment)))
         );
 
         const assessments = groups.flat();
@@ -2281,7 +2287,7 @@ const importMarksFromExcel = async (req, res) => {
         }
 
         const studentMap = new Map(
-            (course.students || []).map(s => [
+            (assignment.students || []).map(s => [
                 String(s.regNo).trim().toLowerCase(),
                 s
             ])
@@ -2745,6 +2751,7 @@ module.exports = {
     getStudentCLOAnalytics,
     getCourseCLOMappings,
     createCourseCLOMapping,
+    enrollCourseStudents,
     updateCourseCLOMapping,
     deleteCourseCLOMapping,
     getAcademicTermsForFaculty,

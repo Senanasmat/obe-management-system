@@ -18,7 +18,14 @@ const courseAssignmentSchema = mongoose.Schema(
             type: mongoose.Schema.Types.ObjectId,
             ref: 'AcademicTerm',
             required: true
-        }
+        },
+
+        // Students enrolled in this course for THIS academic term only.
+        // (Course.students is kept as the union of all terms' rosters.)
+        students: [{
+            type: mongoose.Schema.Types.ObjectId,
+            ref: 'Student'
+        }]
     },
     { timestamps: true }
 );

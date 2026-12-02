@@ -43,6 +43,8 @@ const makeSchema = () => mongoose.Schema({
     title: { type: String, required: true },
     type: { type: String, required: true }, // kept for display/grouping on frontend
     course: { type: mongoose.Schema.Types.ObjectId, ref: 'Course', required: true },
+    // The academic term (course assignment) this activity belongs to
+    academicTerm: { type: mongoose.Schema.Types.ObjectId, ref: 'AcademicTerm', index: true },
     totalMarks: { type: Number, required: true },
     gpaWeight: { type: Number, default: 0 },
     activityNature: { type: String, default: 'None' },

@@ -1,5 +1,6 @@
 
 import axios from 'axios';
+import { getActiveTerm } from './activeTerm';
 
 const API_BASE_URL =
     import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000';
@@ -24,6 +25,12 @@ api.interceptors.request.use(
             } catch (error) {
                 console.error('Could not read saved login information:', error);
             }
+        }
+
+        // Tell the backend which academic term's course data we want.
+        const activeTerm = getActiveTerm();
+        if (activeTerm && !config.headers['X-Academic-Term']) {
+            config.headers['X-Academic-Term'] = activeTerm;
         }
 
         return config;

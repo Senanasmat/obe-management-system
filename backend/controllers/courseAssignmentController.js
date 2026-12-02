@@ -1,4 +1,7 @@
 const CourseAssignment = require('../models/courseAssignmentModel');
+const { Course } = require('../models/academicModels');
+const { ALL_MODELS } = require('../models/assessmentModel');
+const { syncCourseStudents } = require('../utils/termContext');
 
 // CREATE ASSIGNMENT
 // `faculty` may be a single id or an array of ids. An array creates one
@@ -40,8 +43,18 @@ const createAssignment = async (req, res) => {
             });
         }
 
+        // First time this course is assigned: start with any students the
+        // admin enrolled on the course beforehand. Later terms start empty.
+        const hasEarlierTerm = await CourseAssignment.exists({ course });
+        let initialStudents = [];
+
+        if (!hasEarlierTerm) {
+            const courseDoc = await Course.findById(course).select('students');
+            initialStudents = courseDoc?.students || [];
+        }
+
         const assignments = await CourseAssignment.insertMany(
-            facultyIds.map(id => ({ faculty: id, course, academicTerm }))
+            facultyIds.map(id => ({ faculty: id, course, academicTerm, students: initialStudents }))
         );
 
         const populated = await CourseAssignment.populate(assignments, [
@@ -93,6 +106,7 @@ const deleteAssignment = async (req, res) => {
         }
 
         await assignment.deleteOne();
+        await syncCourseStudents(assignment.course);
 
         res.json({ message: 'Assignment deleted successfully' });
 
@@ -143,11 +157,41 @@ const updateAssignment = async (req, res) => {
             });
         }
 
+        const oldCourse = String(assignment.course);
+        const oldTerm = String(assignment.academicTerm);
+        const courseChanged = String(course) !== oldCourse;
+        const termChanged = String(academicTerm) !== oldTerm;
+
         assignment.faculty = faculty;
         assignment.course = course;
         assignment.academicTerm = academicTerm;
 
+        // A roster belongs to one course; start fresh if the course changes.
+        if (courseChanged) assignment.students = [];
+
         const updated = await assignment.save();
+
+        // Term corrected on the same course: move that term's activities with it,
+        // unless another assignment still uses the old term for this course.
+        if (!courseChanged && termChanged) {
+            const stillUsed = await CourseAssignment.exists({
+                course: oldCourse,
+                academicTerm: oldTerm
+            });
+
+            if (!stillUsed) {
+                await Promise.all(ALL_MODELS.map(Model =>
+                    Model.updateMany(
+                        { course: oldCourse, academicTerm: oldTerm },
+                        { $set: { academicTerm } }
+                    )
+                ));
+            }
+        }
+
+        if (courseChanged) {
+            await Promise.all([syncCourseStudents(oldCourse), syncCourseStudents(course)]);
+        }
 
         const populated = await updated.populate([
             { path: 'faculty', select: 'name email' },
