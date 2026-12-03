@@ -141,7 +141,7 @@ export default function CLOAttainment() {
                             `/api/faculty/courses/${courseId}/students/${student._id}/clo-analytics`,
                             {
                                 ...config,
-                                params: { calculationMode: 'category' }
+                                params: { weightMode: 'normalized' } // same calculation as Course Consolidated Report
                             }
                         )
                     )
@@ -161,7 +161,7 @@ export default function CLOAttainment() {
                     const values = {};
 
                     (response.value.data.cloStats || []).forEach((stat) => {
-                        const percentage = validPercentage(stat.percentage);
+                        const percentage = validPercentage(stat.normalizedWeight ?? stat.percentage);
 
                         const cloId = getId(
                             stat.cloId || stat.clo?._id || stat.clo
@@ -237,7 +237,7 @@ export default function CLOAttainment() {
                             `/api/faculty/courses/${courseId}/students/${student._id}/clo-analytics`,
                             {
                                 ...config,
-                                params: { calculationMode: 'category' }
+                                params: { weightMode: 'normalized' } // same calculation as Course Consolidated Report
                             }
                         )
                     )
@@ -257,7 +257,7 @@ export default function CLOAttainment() {
                     const values = {};
 
                     (response.value.data.cloStats || []).forEach((stat) => {
-                        const percentage = validPercentage(stat.percentage);
+                        const percentage = validPercentage(stat.normalizedWeight ?? stat.percentage);
 
                         const cloId = getId(
                             stat.cloId || stat.clo?._id || stat.clo

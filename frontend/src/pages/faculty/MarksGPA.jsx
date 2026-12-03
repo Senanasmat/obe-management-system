@@ -256,7 +256,7 @@ export default function MarksGPA() {
             ...(reportMode === 'detail'
                 ? activities.map(a => a.title || a.type)
                 : CATEGORY.map(c => c.label)),
-            'Total Marks (100)', 'Total', 'Grade', 'Score/GPA'
+            'Total Marks', 'Obtained Marks', 'Grade', 'Score/GPA'
         ],
         ...rows.map(row => [
             row.index,
@@ -265,7 +265,7 @@ export default function MarksGPA() {
             ...(reportMode === 'detail'
                 ? activities.map(a => displayed(row, a))
                 : CATEGORY.map(c => fmt(row.categoryTotals[c.key]))),
-            fmt(row.total),
+            fmt(100),
             fmt(row.total),
             row.grade,
             row.gpa === null ? 'N/A' : fmt(row.gpa)
@@ -598,8 +598,8 @@ export default function MarksGPA() {
                                                 </th>
                                             ))}
 
-                                        <th>Total Marks (100)</th>
-                                        <th>Total</th>
+                                        <th>Total Marks</th>
+                                        <th>Obtained Marks</th>
                                         <th>Grade</th>
                                         <th>Score/GPA</th>
                                     </tr>
@@ -634,7 +634,7 @@ export default function MarksGPA() {
                                                     </td>
                                                 ))}
 
-                                            <td>{fmt(row.total)}</td>
+                                            <td>{fmt(100)}</td>
                                             <td>{fmt(row.total)}</td>
                                             <td>{row.grade}</td>
                                             <td>
